@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Módulo de Ingesta - CRM Maps</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; overflow-x: hidden; }
+        .progress-bar { transition: width 0.2s linear; }
+        .glass-modal { background: rgba(15, 23, 42, 0.4); backdrop-filter: blur(8px); }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        const SettingsModal = ({ isOpen, onClose }) => {
+            const [settings, setSettings] = useState({ 
+                core_url: '', 
+                factory_api_key: '',
+                scoring_weights: {
+                    has_website: 20, has_phone: 10, high_rating: 20, high_reviews: 15,
+                    has_description: 10, has_address: 10, is_verified: 15
+                }
+            });
+
+            useEffect(() => {
+                if (isOpen) fetch('/settings').then(res => res.json()).then(data => setSettings(data));
+            }, [isOpen]);
+
+            const save = async () => {
+                await fetch('/settings', { 
+                    method: 'POST', 
+                    headers: { 'Content-Type': 'application/json' }, 
+                    body: JSON.stringify(settings) 
+                });
+                onClose();
+            };
+
+            const updateWeight = (key, val) => {
+                setSettings({
+                    ...settings,
+                    scoring_weights: { ...settings.scoring_weights, [key]: parseInt(val) || 0 }
+                });
+            };
+
+            if (!isOpen) return null;
+
+            return (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 glass-modal">
+                    <div className="bg-white w-full max-w-lg rounded-[24px] p-8 border border-slate-200 shadow-2xl overflow-y-auto max-h-[90vh]">
+                        <h2 className="text-xs font-black uppercase mb-8 tracking-[0.2em] text-slate-400 text-center">Configuración del Sistema</h2>
+                        
+                        <div className="space-y-8">
+                            {/* SERVIDOR */}
+                            <div className="space-y-4">
+                                <p className="text-[10px] font-black text-sky-600 uppercase ml-1">Enlace con el Core</p>
+                                <div className="grid grid-cols-1 gap-3">
+                                    <input className="w-full bg-slate-50 border border-slate-200 p-4 rounded-xl font-bold text-xs" placeholder="URL Servidor" value={settings.core_url} onChange={e => setSettings({...settings, core_url: e.target.value})} />
+                                    <input className="w-full bg-slate-50 border border-slate-200 p-4 rounded-xl font-bold text-xs" type="password" placeholder="API Key" value={settings.factory_api_key} onChange={e => setSettings({...settings, factory_api_key: e.target.value})} />
+                                </div>
+                            </div>
+
+                            {/* PESOS ALGORITMO */}
+                            <div className="space-y-4">
+                                <p className="text-[10px] font-black text-amber-600 uppercase ml-1">Pesos del Algoritmo (Puntos)</p>
+                                <div className="grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                                    {[
+                                        { label: 'Sitio Web', key: 'has_website' },
+                                        { label: 'Teléfono', key: 'has_phone' },
+                                        { label: 'Rating > 4.5', key: 'high_rating' },
+                                        { label: 'Reseñas > 100', key: 'high_reviews' },
+                                        { label: 'Descripción', key: 'has_description' },
+                                        { label: 'Dirección', key: 'has_address' },
+                                        { label: 'Verificado', key: 'is_verified' },
+                                    ].map(item => (
+                                        <div key={item.key} className="flex justify-between items-center gap-2">
+                                            <label className="text-[9px] font-bold text-slate-500 uppercase">{item.label}</label>
+                                            <input 
+                                                type="number" 
+                                                className="w-12 bg-white border border-slate-200 p-2 rounded-lg text-center font-black text-[10px]" 
+                                                value={settings.scoring_weights[item.key]} 
+                                                onChange={e => updateWeight(item.key, e.target.value)}
+                                            />
+                                        </div>
+                                    ))}
+                                </div>
+                                <p className="text-[8px] text-slate-400 italic text-center">El total se normalizará automáticamente a una escala de 0-100.</p>
+                            </div>
+                        </div>
+
+                        <div className="flex gap-3 mt-10">
+                            <button onClick={onClose} className="flex-1 bg-slate-100 py-4 rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-slate-200 transition-all">Cerrar</button>
+                            <button onClick={save} className="flex-1 bg-slate-900 text-white py-4 rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-slate-800 shadow-lg transition-all">Guardar Cambios</button>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const MapperWizard = ({ onSave, onCancel, fileHeaders }) => {
+            const [nombre, setNombre] = useState('');
+            const [coreSchema, setSchema] = useState([]);
+            const [mapping, setMapping] = useState({});
+
+            useEffect(() => {
+                // Obtener esquema de la Vitrina
+                fetch('/settings').then(res => res.json()).then(settings => {
+                    fetch(`${settings.core_url}/api/factory/schema`)
+                        .then(async res => {
+                            if (!res.ok) {
+                                const text = await res.text();
+                                throw new Error(`Servidor Core respondió con error ${res.status}: ${text.substring(0, 100)}`);
+                            }
+                            return res.json();
+                        })
+                        .then(data => setSchema(data))
+                        .catch(err => {
+                            console.error("Error detallado:", err);
+                            alert(`No se pudo conectar con el Core en ${settings.core_url}. Asegúrate de que el backend esté encendido.`);
+                        });
+                });
+            }, []);
+
+            const save = () => {
+                if (!nombre) return alert("Dale un nombre al mapeador");
+                onSave({ nombre, mapeo_json: mapping });
+            };
+
+            const updateMap = (coreField, fileField) => {
+                setMapping({ ...mapping, [fileField]: coreField });
+            };
+
+            return (
+                <div className="space-y-8 animate-in slide-in-from-bottom-4 duration-500">
+                    <div className="text-center">
+                        <h2 className="text-xl font-black text-slate-900 uppercase">Nuevo Mapeador</h2>
+                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">Vincula las columnas de tu archivo</p>
+                    </div>
+
+                    <div className="space-y-4">
+                        <input 
+                            className="w-full bg-white border border-slate-200 p-4 rounded-2xl font-bold text-sm shadow-sm" 
+                            placeholder="Nombre del Mapeador (ej: Inmobiliaria X)"
+                            value={nombre}
+                            onChange={e => setNombre(e.target.value)}
+                        />
+
+                        <div className="bg-white border border-slate-200 rounded-[24px] overflow-hidden shadow-sm">
+                            <div className="max-h-[400px] overflow-y-auto">
+                                <table className="w-full text-left border-collapse">
+                                    <thead className="bg-slate-50 border-b border-slate-100 sticky top-0 z-10">
+                                        <tr>
+                                            <th className="p-4 text-[9px] font-black text-slate-400 uppercase tracking-widest w-1/3">Origen (Archivo)</th>
+                                            <th className="p-4 text-[9px] font-black text-slate-400 uppercase tracking-widest text-center w-12">→</th>
+                                            <th className="p-4 text-[9px] font-black text-slate-400 uppercase tracking-widest w-1/3">Destino (Vitrina)</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-50">
+                                        {fileHeaders.map(header => (
+                                            <tr key={header} className="hover:bg-slate-50/50 transition-colors">
+                                                <td className="p-4 text-[10px] font-bold text-slate-600 break-all">{header}</td>
+                                                <td className="p-4 text-center text-slate-300">
+                                                    <svg className="w-3 h-3 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 7l5 5m0 0l-5 5m5-5H6"></path></svg>
+                                                </td>
+                                                <td className="p-4">
+                                                    <select 
+                                                        className="w-full bg-slate-50 border border-slate-100 p-2 rounded-lg text-[10px] font-black uppercase outline-none focus:ring-2 focus:ring-sky-500"
+                                                        onChange={e => updateMap(header, e.target.value)}
+                                                    >
+                                                        <option value="">Ignorar</option>
+                                                        {coreSchema.map(field => (
+                                                            <option key={field.name} value={field.name}>{field.name}</option>
+                                                        ))}
+                                                    </select>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="flex gap-3">
+                        <button onClick={onCancel} className="flex-1 bg-slate-100 py-4 rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-slate-200 transition-all">Cancelar</button>
+                        <button onClick={save} className="flex-1 bg-sky-600 text-white py-4 rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-sky-700 shadow-lg transition-all">Guardar Plantilla</button>
+                    </div>
+                </div>
+            );
+        };
+
+        const App = () => {
+            const [step, setStep] = useState('upload');
+            const [file, setFile] = useState(null);
+            const [totalLeads, setTotalLeads] = useState(0);
+            const [fileHeaders, setHeaders] = useState([]);
+            const [batchId, setBatchId] = useState(null);
+            const [status, setStatus] = useState({ step: '', progress: 0, message: '', processed_leads: [], completed_count: 0, total_leads: 0 });
+            const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+            const [mappers, setMappers] = useState([]);
+            const [selectedMapperId, setSelectedMapperId] = useState(1);
+
+            const apiHost = window.location.origin;
+
+            useEffect(() => {
+                fetch(`${apiHost}/mappers`).then(res => res.json()).then(data => {
+                    setMappers(data);
+                    if (data.length > 0) setSelectedMapperId(data[0].id);
+                });
+            }, []);
+
+            const handleFileChange = async (e) => {
+                const selectedFile = e.target.files[0];
+                setFile(selectedFile);
+                if (selectedFile) {
+                    const formData = new FormData();
+                    formData.append('file', selectedFile);
+                    try {
+                        const res = await fetch(`${apiHost}/inspect`, { method: 'POST', body: formData });
+                        const data = await res.json();
+                        setTotalLeads(data.total_leads || 0);
+                        setHeaders(data.headers || []);
+                    } catch (e) {}
+                }
+            };
+
+            const startProcess = async () => {
+                const formData = new FormData();
+                formData.append('file', file);
+                formData.append('origin', 'direct');
+                formData.append('variables', 'nombre,sitio_web,descripcion,puntuacion,numero_resenas,direccion');
+                formData.append('mapper_id', selectedMapperId);
+                try {
+                    const res = await fetch(`${apiHost}/ingest`, { method: 'POST', body: formData });
+                    const data = await res.json();
+                    setBatchId(data.batch_id);
+                    setStep('progress');
+                } catch (e) {}
+            };
+
+            useEffect(() => {
+                let interval;
+                if (step === 'progress' && batchId) {
+                    interval = setInterval(async () => {
+                        try {
+                            const res = await fetch(`${apiHost}/status/${batchId}`);
+                            const data = await res.json();
+                            setStatus(prev => ({...prev, ...data}));
+                        } catch (e) {}
+                    }, 400);
+                }
+                return () => clearInterval(interval);
+            }, [step, batchId]);
+
+            const saveNewMapper = async (mapperData) => {
+                try {
+                    await fetch(`${apiHost}/mappers`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(mapperData)
+                    });
+                    const res = await fetch(`${apiHost}/mappers`);
+                    const data = await res.json();
+                    setMappers(data);
+                    setStep('upload');
+                } catch (e) { alert("Error al guardar mapeador"); }
+            };
+
+            return (
+                <div className="max-w-4xl mx-auto p-4 md:p-12">
+                    <SettingsModal isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
+                    
+                    <div className="bg-white rounded-[32px] border border-slate-200 shadow-sm overflow-hidden">
+                        <div className="p-6 md:p-8 border-b border-slate-100 flex justify-between items-center bg-slate-50/30">
+                            <div>
+                                <h1 className="text-xl font-black text-slate-900 uppercase tracking-tight">Módulo de Ingesta</h1>
+                                <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Importación y Clasificación Directa</p>
+                            </div>
+                            <button onClick={() => setIsSettingsOpen(true)} className="p-3 bg-white border border-slate-200 rounded-xl hover:bg-slate-100 transition-all shadow-sm">
+                                <svg className="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path></svg>
+                            </button>
+                        </div>
+
+                        <div className="p-6 md:p-10">
+                            {step === 'upload' ? (
+                                <div className="max-w-md mx-auto space-y-8">
+                                    <div className="space-y-3">
+                                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Origen de Datos</p>
+                                        <div className="flex gap-2">
+                                            <select 
+                                                className="flex-1 bg-slate-50 border border-slate-200 p-4 rounded-xl font-bold text-xs appearance-none outline-none focus:ring-2 focus:ring-sky-500 transition-all"
+                                                value={selectedMapperId}
+                                                onChange={e => setSelectedMapperId(e.target.value)}
+                                            >
+                                                {(Array.isArray(mappers) ? mappers : []).map(m => (
+                                                    <option key={m.id} value={m.id}>{m.nombre}</option>
+                                                ))}
+                                            </select>
+                                            <button 
+                                                onClick={() => {
+                                                    if(!file) return alert("Sube primero un archivo de muestra");
+                                                    setStep('mapper_wizard');
+                                                }}
+                                                className="p-4 bg-sky-50 text-sky-600 rounded-xl hover:bg-sky-100 transition-all border border-sky-100"
+                                                title="Nuevo Mapeador"
+                                            >
+                                                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 4v16m8-8H4"></path></svg>
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <label className="border-2 border-dashed border-slate-200 rounded-[24px] p-12 block bg-slate-50 hover:bg-slate-100 transition-all cursor-pointer text-center group">
+                                        <input type="file" className="hidden" onChange={handleFileChange} accept=".xlsx,.csv,.json" />
+                                        <p className="text-sm font-black uppercase text-slate-700 mb-1 group-hover:text-sky-600 transition-colors">{file ? file.name : 'Seleccionar archivo de origen'}</p>
+                                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{totalLeads > 0 ? `${totalLeads} leads identificados` : 'Formatos XLSX, CSV o JSON'}</p>
+                                    </label>
+                                    <button onClick={startProcess} disabled={!file} className="w-full bg-slate-900 text-white py-5 rounded-2xl font-black uppercase text-[10px] tracking-[0.2em] disabled:opacity-20 shadow-lg hover:bg-slate-800 transition-all">Iniciar Carga Masiva</button>
+                                </div>
+                            ) : step === 'mapper_wizard' ? (
+                                <MapperWizard 
+                                    fileHeaders={fileHeaders} 
+                                    onSave={saveNewMapper} 
+                                    onCancel={() => setStep('upload')} 
+                                />
+                            ) : (
+                                <div className="space-y-8 animate-in fade-in duration-500">
+                                    <div className="space-y-4">
+                                        <div className="flex justify-between items-end">
+                                            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest leading-none">{status.message}</p>
+                                            <p className="text-2xl font-black text-slate-900 tracking-tighter">{status.progress}%</p>
+                                        </div>
+                                        <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                                            <div className="h-full bg-slate-900 progress-bar shadow-[0_0_10px_rgba(0,0,0,0.1)]" style={{ width: `${status.progress}%` }} />
+                                        </div>
+                                        <p className="text-[10px] font-black text-slate-400 uppercase text-center">{status.completed_count} de {status.total_leads} leads clasificados</p>
+                                    </div>
+
+                                    <div className="border border-slate-100 rounded-2xl overflow-hidden shadow-sm">
+                                        <table className="w-full text-left border-collapse bg-white">
+                                            <thead className="bg-slate-50 border-b border-slate-100">
+                                                <tr>
+                                                    <th className="p-4 text-[9px] font-black text-slate-400 uppercase tracking-widest">Establecimiento</th>
+                                                    <th className="p-4 text-[9px] font-black text-slate-400 uppercase tracking-widest w-24 text-center">Score</th>
+                                                    <th className="p-4 text-[9px] font-black text-slate-400 uppercase tracking-widest">Verificación</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody className="divide-y divide-slate-50">
+                                                {(status.processed_leads || []).map((lead, i) => (
+                                                    <tr key={i} className="hover:bg-slate-50 transition-colors">
+                                                        <td className="p-4 text-xs font-bold text-slate-700 uppercase truncate max-w-[200px]">{lead.nombre}</td>
+                                                        <td className="p-4 text-center">
+                                                            <span className="text-xs font-black text-slate-900">{lead.score}</span>
+                                                        </td>
+                                                        <td className="p-4 text-[10px] text-slate-400 font-medium uppercase tracking-tighter">Procesado</td>
+                                                    </tr>
+                                                ))}
+                                                {(!status.processed_leads || status.processed_leads.length === 0) && (
+                                                    <tr><td colSpan="3" className="p-16 text-center text-[10px] font-bold text-slate-300 uppercase italic tracking-widest">Analizando estructura de datos...</td></tr>
+                                                )}
+                                            </tbody>
+                                        </table>
+                                    </div>
+
+                                    {(status.step === 'Completado' || status.step === 'Error') && (
+                                        <button onClick={() => window.location.reload()} className="w-full bg-slate-900 text-white py-5 rounded-2xl font-black uppercase text-[10px] tracking-widest shadow-xl hover:bg-slate-800 transition-all">Finalizar Proceso</button>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "track_id": "auth_roles_core_20260112",
+  "type": "feature",
+  "status": "new",
+  "created_at": "2026-01-12T12:00:00Z",
+  "updated_at": "2026-01-12T12:00:00Z",
+  "description": "Implementación del Core: Sistema de Autenticación y Gestión de Roles base (Admin, Helper, Client)."
+}

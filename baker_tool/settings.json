@@ -1,0 +1,21 @@
+{
+    "core_url": "http://localhost:5000",
+    "factory_api_key": "reparto-seguro-2026",
+    "ai_mode": "api",
+    "concurrency_limit": 3,
+    "leads_per_request": 5,
+    "prompt_template": "Analiza esta lista de {num_leads} negocios. Bas\u00e1ndote en sus datos, genera un resumen creativo de m\u00e1ximo 15 palabras que destaque su potencial de venta. Devuelve un array JSON de {num_leads} objetos con: resumen y precio_sugerido. Datos: {data}",
+    "cli_command": "gemini",
+    "ai_api_url": "https://generativelanguage.googleapis.com/v1beta/models/",
+    "ai_api_key": "",
+    "ai_api_model": "gemini-3-flash-preview",
+    "scoring_weights": {
+        "has_website": 20,
+        "has_phone": 10,
+        "high_rating": 20,
+        "high_reviews": 15,
+        "has_description": 10,
+        "has_address": 10,
+        "is_verified": 15
+    }
+}

@@ -1,0 +1,9 @@
+🔍 INICIANDO PROCESO BACKEND...
+🔍 FLASK CARGADO
+🔍 EXTENSIONES CARGADAS
+🔍 MODELOS CARGADOS
+🚀 ARRANCANDO SERVIDOR CORE EN PUERTO 5000...
+ * Serving Flask app 'main'
+ * Debug mode: off
+Address already in use
+Port 5000 is in use by another program. Either identify and stop that program, or start the server with a different port.

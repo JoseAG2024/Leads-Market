@@ -1,0 +1,136 @@
+[================================================================================
+PROYECTO: GESTOR CRM GOOGLE MAPS - ARQUITECTURA LÓGICA
+================================================================================
+
+1. DEFINICIÓN DE MODELOS DE DATOS (ESTRUCTURA)
+--------------------------------------------------------------------------------
+ENTIDAD Negocio:
+  - Identidad: ID_Google, Nombre, Teléfono, Web, Dirección, Coordenadas
+  - Métricas: Rating (0-5), Total_Reseñas, Gasta_En_Ads (Bool)
+  - Contexto: Categoría_Principal, Lista_Competidores, Keywords_Reseñas
+  - CRM (Local): Estado (Nuevo, Contactado, Ganado), Notas_Privadas, Fecha_Modificación
+  - Historial: Lista de { Fecha, Rating_Anterior, Reseñas_Anterior }
+
+ENTIDAD Configuración_IA:
+  - Proveedor: "Google Gemini" O "OpenAI"
+  - Claves: API_Key (si aplica)
+  - Prompts: Plantillas de texto para cada Agente (Técnico, Visual, Ventas)
+
+--------------------------------------------------------------------------------
+2. ALGORITMO DE INGESTA DE DATOS ("SMART MERGE")
+--------------------------------------------------------------------------------
+AL RECIBIR ARCHIVO (csv, xlsx, json):
+  INICIAR importación
+  
+  PARA CADA fila EN archivo:
+    NORMALIZAR datos (limpiar comillas, convertir rating a número)
+    VALIDAR si tiene 'place_id' (ID único de Google)
+    
+    BUSCAR negocio en Base_Datos_Local usando 'place_id'
+    
+    SI (Existe Negocio):
+      // Fusión Inteligente
+      DETECTAR CAMBIOS:
+        SI (Rating_Nuevo != Rating_Viejo O Reseñas_Nuevas != Reseñas_Viejas):
+           CREAR entrada en Historial: "Fecha Hoy: Cambio detectado"
+      
+      ACTUALIZAR: Datos técnicos (Web, Teléfono, Métricas actuales)
+      CONSERVAR: Datos de CRM (Notas, Estado de venta)
+    
+    SINO (Es Nuevo):
+      CREAR nuevo registro
+      ESTADO_CRM = "Nuevo"
+      FECHA_DESCUBRIMIENTO = Hoy
+  
+  GUARDAR lista procesada en IndexedDB (Disco duro local)
+  FIN importación
+
+--------------------------------------------------------------------------------
+3. MOTOR DE PUNTUACIÓN DE OPORTUNIDAD ("THE SCORING BRAIN")
+--------------------------------------------------------------------------------
+FUNCIÓN Calcular_Oportunidad(negocio):
+  PUNTAJE = 0
+  RAZONES = Lista vacía
+
+  // Regla 1: El Dolor del Dinero (Gasta pero tiene mala reputación)
+  SI (negocio.Gasta_En_Ads == VERDADERO):
+     PUNTAJE += 20
+     SI (negocio.Rating < 4.5):
+        PUNTAJE += 30
+        AGREGAR RAZÓN: "Invirtiendo en Ads con reputación dañada (ROI Negativo)"
+
+  // Regla 2: El Fantasma Digital (No existe fuera de Maps)
+  SI (negocio.Web == VACÍO):
+     PUNTAJE += 15
+     AGREGAR RAZÓN: "Sin entidad digital verificable (Infracción E-E-A-T)"
+
+  // Regla 3: Crisis de Reputación
+  SI (negocio.Rating < 4.0):
+     PUNTAJE += 20
+     AGREGAR RAZÓN: "Rating por debajo del umbral de confianza del consumidor"
+
+  // Regla 4: Irrelevancia (Pocas reseñas)
+  SI (negocio.Reviews < 10):
+     PUNTAJE += 10
+     AGREGAR RAZÓN: "Sin prueba social suficiente"
+
+  RETORNAR:
+     SI PUNTAJE > 60 -> ETIQUETA: "PRIORIDAD ALTA 🔥" (Color Rojo)
+     SI PUNTAJE > 30 -> ETIQUETA: "OPORTUNIDAD MEDIA ✋" (Color Ámbar)
+     SI PUNTAJE < 30 -> ETIQUETA: "FRÍO ❄️" (Color Azul)
+
+--------------------------------------------------------------------------------
+4. LÓGICA DE AGENTES DE IA (GENERADORES DE TRABAJO)
+--------------------------------------------------------------------------------
+CUANDO USUARIO EJECUTA "Agente Técnico":
+  1. CARGAR Prompt_Maestro desde Configuración
+  2. INYECTAR variables:
+     - {{NOMBRE}} -> negocio.Nombre
+     - {{CONTEXTO}} -> "Categoría: X, Web: Y, Rating: Z"
+  
+  3. ENVIAR a API (Gemini/GPT)
+  4. ESPERAR Respuesta
+  
+  5. INTENTAR PARSEAR JSON:
+     BUSCAR estructura `[{"tarea": "...", "razón": "..."}]`
+     SI FALLA -> Usar extractor de texto crudo
+  
+  6. RENDERIZAR: Lista de checkboxes interactivos en pantalla
+  7. GUARDAR estado en memoria temporal
+
+CUANDO USUARIO EJECUTA "Redactar Email":
+  1. CARGAR Prompt_Email
+  2. INYECTAR datos del negocio
+  3. GENERAR texto persuasivo enfocado en los "Puntos de Dolor" detectados
+  4. MOSTRAR en pantalla para copiar/pegar
+
+--------------------------------------------------------------------------------
+5. SISTEMA DE REPORTES PDF
+--------------------------------------------------------------------------------
+AL CLIC "Generar Auditoría":
+  CREAR documento PDF
+  
+  PÁGINA 1: PORTADA EJECUTIVA
+    - Mostrar Métricas Grandes (Rating, Ads, Reviews)
+    - Mostrar Resumen generado por IA
+  
+  PÁGINA 2: COMPARATIVA
+    - Listar Competidores detectados (Radio 5km)
+    - Resaltar si el cliente está PEOR que el promedio
+  
+  PÁGINA 3: PLAN DE ACCIÓN
+    - Listar pasos correctivos
+  
+  GUARDAR archivo: "Auditoria_[NombreNegocio].pdf"
+
+--------------------------------------------------------------------------------
+6. PERSISTENCIA Y SEGURIDAD DE DATOS
+--------------------------------------------------------------------------------
+EVENTO: Usuario cambia nota o estado CRM
+  ACCIÓN: Guardar inmediatamente en IndexedDB (No requiere botón "Guardar")
+
+EVENTO: Usuario pide "Exportar"
+  ACCIÓN: Generar JSON con TODO (Negocios + Historial + Notas)
+
+EVENTO: Usuario pide "Borrar Todo"
+  ACCIÓN: Solicitar confirmación doble -> Limpiar IndexedDB

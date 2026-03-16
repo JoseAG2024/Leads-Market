@@ -1,0 +1,36 @@
+{
+  "dashboard": {
+    "title": "Panel de Control",
+    "market": "Mercado",
+    "vault": "Bóveda",
+    "stats": {
+      "total_leads": "Total Leads",
+      "premium": "Premium",
+      "factory": "Fábrica",
+      "plugins": "Plugins",
+      "purchased": "Leads Comprados",
+      "spent": "Créditos Gastados",
+      "recharged": "Recargas Realizadas",
+      "balance": "Saldo Actual"
+    },
+    "activity": {
+      "title": "Muro de Actividad",
+      "recent": "Reciente",
+      "empty": "No hay actividad reciente."
+    },
+    "insights": {
+      "label": "Core Insight",
+      "empty": "No hay sugerencias nuevas hoy."
+    },
+    "credits_available": "{{count}} CRÉDITOS DISPONIBLES"
+  },
+  "menu": {
+    "marketplace": "Marketplace",
+    "vault": "Mi Bóveda",
+    "extensions": "Extensiones",
+    "stats": "Estadísticas",
+    "profile": "Mi Perfil",
+    "settings": "Configuración",
+    "logout": "Cerrar Sesión"
+  }
+}

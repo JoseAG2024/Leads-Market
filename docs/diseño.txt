@@ -1,0 +1,93 @@
+Este documento describe visualmente cómo está organizada la pantalla y qué elementos componen cada sección, sin utilizar ni una sola línea de código. Es ideal para presentar el diseño a un cliente o equipo.
+🗺️ MAPA DE INTERFAZ DE USUARIO (UI BLUEPRINT)
+📐 ESTRUCTURA GENERAL (Layout)
+La aplicación utiliza un diseño de Pantalla Dividida (Split-View):
+Panel Izquierdo (33%): Lista maestra, filtros y herramientas globales.
+Panel Derecho (66%): Área de trabajo dinámica (Dashboard o Detalles del Negocio).
+Capas Flotantes (Modales): Configuraciones, Edición y Alertas.
+1️⃣ PANEL IZQUIERDO: EL "CENTRO DE COMANDO"
+Este panel es persistente y controla la navegación.
+A. CABECERA (Header)
+Logotipo: GM Gestor CRM (Clic para resetear vista).
+Barra de Herramientas (Iconos):
+[✓] Selección Múltiple: Activa checkboxes para borrar/exportar en masa.
+[+] Añadir: Abre formulario para crear negocio manual.
+[⚙] Ajustes: Abre configuración de IA y Prompts.
+[💾] Base de Datos: Menú desplegable (Backup, Restaurar, Borrar Todo).
+B. ZONA DE INGESTA
+Botón Grande: [ 📤 IMPORTAR DATOS ]
+Comportamiento: Acepta archivos .CSV, .XLSX o .JSON. Al cargar, muestra una barra de estado verde/ámbar con el resumen del proceso.
+C. FILTROS Y BÚSQUEDA
+[🔍 Buscar Empresa...]: Campo de texto en tiempo real.
+[📂 Sector]: Desplegable dinámico basado en los datos importados.
+[📍 Ubicación]: Campo de texto para filtrar por ciudad/calle.
+[🔥 Score]: Filtro de prioridad (Calientes, Tibios, Fríos).
+[🏷️ Estado CRM]: Filtro de pipeline (Nuevos, Ganados, Perdidos).
+D. LISTA DE NEGOCIOS (Scroll Infinito)
+Tarjeta de Negocio (Item):
+Título: Nombre del negocio (Negrita).
+Badge: [ADS] (Verde si gasta en publicidad).
+Subtítulo: Categoría principal.
+Métricas: ⭐ Rating actual + (Número de reseñas).
+Indicadores:
+[🕒 H]: Si tiene historial de cambios detectado.
+[Estado]: Etiqueta del CRM (ej: "Contactado").
+Interacción: Al hacer clic, carga los detalles en el Panel Derecho.
+E. PIE DE PÁGINA
+Controles de Paginación: [◀ Anterior] Página X de Y [Siguiente ▶]
+2️⃣ PANEL DERECHO: ÁREA DE TRABAJO (DINÁMICA)
+ESTADO A: EL "DASHBOARD" (Vista por defecto)
+Se muestra cuando no hay ningún negocio seleccionado.
+Cabecera: "Panel de Control" + Resumen total de leads.
+Widget IA (Agente Territorial):
+Caja oscura estilo terminal.
+Botón [Generar Análisis] que lee todos los datos cargados y da un resumen de mercado.
+Cuadrícula de Métricas (Grid 3x2):
+Tarjetas grandes clicables que filtran la lista izquierda automáticamente:
+Total Leads.
+Contactados (CRM).
+Ganados (CRM).
+🔥 Calientes (Prioridad Alta).
+✋ Tibios (Prioridad Media).
+❄️ Fríos (Prioridad Baja).
+ESTADO B: VISTA DE "DETALLE DE NEGOCIO"
+Se activa al seleccionar una tarjeta de la izquierda.
+A. HERO SECTION (Encabezado)
+Imagen: Foto del negocio (o placeholder).
+Títulos: Nombre gigante + Badges de Estado CRM (ej: [GANADO]).
+Datos Clave: Dirección • Categoría • Estrellas.
+Acciones: Botones flotantes para [Editar] o [Eliminar].
+B. BARRA DE PESTAÑAS (Navegación Interna)
+[📊 Diagnóstico] [🚀 Proyecto] [📝 Gestión] [📧 Outreach] [💬 Opiniones] [⚔️ Competencia] [🏢 Detalles]
+C. CONTENIDO DE PESTAÑAS (Lo que cambia):
+📊 Pestaña Diagnóstico (El "Cerebro"):
+Tarjetas de Estrategia: El sistema genera tarjetas automáticas basadas en problemas detectados (ej: "Falta Web", "Ads ineficientes").
+Contienen: Título, Dolor, Argumento de Venta (Pitch).
+Botón: [Copiar Diagnóstico].
+Botón Especial: [📄 Requisitos Web] (Solo si falta web).
+Generadores PDF:
+Botón [📄 Reporte de Conformidad]: Auditoría visual completa.
+Botón [⚙️ Guía de Implementación]: Manual técnico para el cliente.
+🚀 Pestaña Proyecto (El "Taller"):
+Columna Izq: Enlaces directos a herramientas externas (PageSpeed, Schema Validator, Maps).
+Columna Der (Agentes IA):
+Botonera: 4 Agentes (Técnico, Visual, GBP, Contenido).
+Salida: Al pulsar un agente, la IA genera una Checklist Interactiva (To-Do List) específica para ese negocio. Puedes marcar tareas como completadas.
+📝 Pestaña Gestión (CRM Simple):
+Botones de Estado: Cambiar estado (Nuevo -> Contactado -> Reunión -> etc).
+Bloc de Notas: Área de texto grande para apuntes privados. Botón [Guardar].
+📧 Pestaña Outreach:
+Botón [✨ Redactar Aviso Técnico]: La IA escribe un email frío personalizado basado en los errores del negocio.
+3️⃣ MODALES (VENTANAS EMERGENTES)
+A. CONFIGURACIÓN (Settings)
+Menú Lateral: General / Prompts / Zona Peligrosa.
+General: Elegir proveedor (Google Gemini vs OpenAI) y poner API Keys.
+Prompts: Editores de texto para cambiar la "personalidad" de los agentes de IA. Permite insertar variables como {{NOMBRE}}.
+B. EDITOR DE NEGOCIO
+Formulario clásico para editar nombre, teléfonos, web, métricas manuales o corregir datos de la importación.
+🎨 LEYENDA VISUAL (Colores Semánticos)
+🔵 Azul (Sky): Acciones principales, enlaces, elementos de marca.
+🔴 Rojo: Errores críticos, "Score Caliente", Gastos en Ads ineficientes.
+🟡 Ámbar: Advertencias, Score Medio, Estrellas de rating.
+🟢 Verde: Éxito, Estado "Ganado", Badge de Ads.
+⚫ Gris/Slate: Textos secundarios, bordes, fondos neutros.

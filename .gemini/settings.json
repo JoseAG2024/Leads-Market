@@ -1,0 +1,17 @@
+{
+  "ui": {
+    "hideWindowTitle": true,
+    "accessibility": {
+      "disableLoadingPhrases": true
+    }
+  },
+  "ide": {
+    "enabled": true
+  },
+  "models": {
+    "default": {
+      "model": "gemini-3-flash-preview"
+    }
+  },
+  "mcpServers": {}
+}

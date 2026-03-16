@@ -1,0 +1,36 @@
+{
+  "dashboard": {
+    "title": "Dashboard",
+    "market": "Market",
+    "vault": "Vault",
+    "stats": {
+      "total_leads": "Total Leads",
+      "premium": "Premium",
+      "factory": "Factory",
+      "plugins": "Plugins",
+      "purchased": "Purchased Leads",
+      "spent": "Credits Spent",
+      "recharged": "Total Recharged",
+      "balance": "Current Balance"
+    },
+    "activity": {
+      "title": "Activity Wall",
+      "recent": "Recent",
+      "empty": "No recent activity."
+    },
+    "insights": {
+      "label": "Core Insight",
+      "empty": "No new suggestions today."
+    },
+    "credits_available": "{{count}} CREDITS AVAILABLE"
+  },
+  "menu": {
+    "marketplace": "Marketplace",
+    "vault": "My Vault",
+    "extensions": "Extensions",
+    "stats": "Statistics",
+    "profile": "My Profile",
+    "settings": "Settings",
+    "logout": "Sign Out"
+  }
+}
